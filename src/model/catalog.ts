@@ -1419,12 +1419,18 @@ export function runsNos(modelId: string, nos: Nos): boolean {
   return catalog[modelId]?.nosSupport?.includes(nos) ?? false
 }
 
+/** The NOS a network moves to when a switch model is picked for it: the
+ *  current one when the model runs it, else the first the model runs. */
+export function nosForSwitch(nos: Nos, modelId: string): Nos {
+  const supported = catalog[modelId]?.nosSupport
+  return !supported?.length || supported.includes(nos) ? nos : supported[0]
+}
+
 /** NOS options some switch for one of these roles runs, so a network is
  *  never offered a NOS it has no hardware for. */
 export function nosOptionsForRoles(roles: SwitchRole[]): NosOption[] {
-  return nosOptions.filter((option) =>
-    roles.some((role) => switchesForRole(role, option.id).length > 0),
-  )
+  const switches = roles.flatMap((role) => switchesForRole(role))
+  return nosOptions.filter((option) => switches.some((item) => runsNos(item.id, option.id)))
 }
 
 /** "Broadcom Enterprise SONiC" — how the NOS is named in the UI and BOM. */
@@ -1467,10 +1473,9 @@ function byAvailability(a: CatalogItem, b: CatalogItem): number {
   return rankOf(a) - rankOf(b)
 }
 
-/** Switch models for a role, narrowed to those running `nos` when given. */
-export function switchesForRole(role: SwitchRole, nos?: Nos): CatalogItem[] {
+export function switchesForRole(role: SwitchRole): CatalogItem[] {
   return Object.values(catalog)
-    .filter((i) => i.switchRoles?.includes(role) && (!nos || i.nosSupport?.includes(nos)))
+    .filter((i) => i.switchRoles?.includes(role))
     .sort(byAvailability)
 }
 

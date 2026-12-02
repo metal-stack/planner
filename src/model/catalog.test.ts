@@ -13,8 +13,10 @@ import {
   nosLabel,
   nosLicenseId,
   nosOptions,
+  nosForSwitch,
   nosOptionsForRoles,
   portCount,
+  runsNos,
   serversForUsage,
   switchesForRole,
   type CatalogItem,
@@ -458,17 +460,13 @@ describe('helpers', () => {
     expect(nosLicenseId('broadcom-sonic', 'server-mgmt')).toBeUndefined()
   })
 
-  it('offers each role only the switches that run the NOS', () => {
-    expect(switchesForRole('leaf', 'asterfusion-asternos').map((i) => i.id)).toEqual([
-      'switch-cx532p',
-    ])
-    expect(switchesForRole('spine', 'nvidia-sonic').map((i) => i.id)).toEqual(['switch-sn3700c'])
-    expect(switchesForRole('spine', 'broadcom-sonic').map((i) => i.id)).not.toContain(
-      'switch-cx532p',
-    )
-    expect(switchesForRole('mgmt-leaf', 'asterfusion-asternos')).toEqual([])
-    // Without a NOS every model for the role is offered.
-    expect(switchesForRole('spine').map((i) => i.id)).toContain('switch-sn3700c')
+  it('knows which NOS each switch runs', () => {
+    expect(runsNos('switch-cx532p', 'asterfusion-asternos')).toBe(true)
+    expect(runsNos('switch-cx532p', 'broadcom-sonic')).toBe(false)
+    expect(runsNos('switch-sn3700c', 'nvidia-sonic')).toBe(true)
+    expect(runsNos('switch-as7726', 'edgecore-sonic')).toBe(true)
+    expect(runsNos('switch-as4630', 'asterfusion-asternos')).toBe(false)
+    expect(runsNos('switch-unknown', 'broadcom-sonic')).toBe(false)
   })
 
   it('offers the mgmt network only the NOS options its switches run', () => {
@@ -479,6 +477,15 @@ describe('helpers', () => {
     expect(nosOptionsForRoles(['leaf', 'spine']).map((o) => o.id)).toEqual(
       nosOptions.map((o) => o.id),
     )
+  })
+
+  it('moves to a NOS the picked switch runs, keeping one it already runs', () => {
+    expect(nosForSwitch('edgecore-sonic', 'switch-as7726')).toBe('edgecore-sonic')
+    expect(nosForSwitch('broadcom-sonic', 'switch-cx532p')).toBe('asterfusion-asternos')
+    expect(nosForSwitch('asterfusion-asternos', 'switch-as7726')).toBe('broadcom-sonic')
+    expect(nosForSwitch('broadcom-sonic', 'switch-sn3700c')).toBe('nvidia-sonic')
+    // Unknown models leave the NOS alone; validation reports them.
+    expect(nosForSwitch('edgecore-sonic', 'switch-unknown')).toBe('edgecore-sonic')
   })
 
   it('names the NOS by vendor and product', () => {

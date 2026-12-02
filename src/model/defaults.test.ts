@@ -6,6 +6,7 @@ import {
   nextRackNames,
   physicalRackNames,
   withRackKind,
+  withSwitchNos,
 } from './defaults'
 
 function partition() {
@@ -56,5 +57,43 @@ describe('withRackKind', () => {
   it('leaves a rack of the requested kind unchanged', () => {
     const p = partition()
     expect(withRackKind(p, p.racks[0], 'single')).toBe(p.racks[0])
+  })
+})
+
+describe('withSwitchNos', () => {
+  it('moves the production NOS to one a newly picked switch runs', () => {
+    const before = partition().fabric
+    const after = withSwitchNos(before, { ...before, spineModelId: 'switch-cx532p' })
+    expect(after.nos).toBe('asterfusion-asternos')
+    // The management network keeps its own.
+    expect(after.mgmt.nos).toBe('broadcom-sonic')
+  })
+
+  it('keeps the NOS when the picked switch runs it', () => {
+    const before = { ...partition().fabric, nos: 'edgecore-sonic' as const }
+    expect(withSwitchNos(before, { ...before, exitModelId: 'switch-as7712' }).nos).toBe(
+      'edgecore-sonic',
+    )
+  })
+
+  it('moves the mgmt NOS on a mgmt switch pick', () => {
+    const before = { ...partition().fabric, nos: 'asterfusion-asternos' as const }
+    before.mgmt = { ...before.mgmt, nos: 'asterfusion-asternos' }
+    const after = withSwitchNos(before, {
+      ...before,
+      mgmt: { ...before.mgmt, leafModelId: 'switch-as4625' },
+    })
+    expect(after.mgmt.nos).toBe('broadcom-sonic')
+    expect(after.nos).toBe('asterfusion-asternos')
+  })
+
+  it('lets an edit that sets the NOS itself keep it', () => {
+    const before = partition().fabric
+    const after = withSwitchNos(before, {
+      ...before,
+      spineModelId: 'switch-cx532p',
+      nos: 'edgecore-sonic',
+    })
+    expect(after.nos).toBe('edgecore-sonic')
   })
 })

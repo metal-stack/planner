@@ -1,6 +1,5 @@
 import type { CatalogItem, NosOption, SwitchRole } from '../../model/catalog'
 import { catalog, cpuLabel, itemLabel, nosLabel, switchesForRole } from '../../model/catalog'
-import type { Nos } from '../../model/plan'
 import type { SelectOption, SelectOptionGroup } from './fields'
 
 export function optionLabel(item: CatalogItem): string {
@@ -51,18 +50,13 @@ export function serverOptions(
   return options
 }
 
-/** Switch models for a role that run the network's NOS. A current model
- *  that does not (the NOS changed after it was picked) stays selectable as
- *  itself, marked, so the select still shows what the plan holds;
- *  validation reports it. */
-export function switchOptions(role: SwitchRole, nos: Nos, currentId: string): SelectOption[] {
-  const items = switchesForRole(role, nos)
+/** Every switch model that fits a role, whatever its network's NOS:
+ *  picking one the NOS does not run moves the network to one it does. */
+export function switchOptions(role: SwitchRole, currentId: string): SelectOption[] {
+  const items = switchesForRole(role)
   const options = items.map((item) => ({ value: item.id, label: optionLabel(item) }))
   if (!items.some((item) => item.id === currentId)) {
-    options.push({
-      value: currentId,
-      label: `${itemLabel(currentId)} (does not run ${nosLabel(nos)})`,
-    })
+    options.push({ value: currentId, label: `${itemLabel(currentId)} (incompatible)` })
   }
   return options
 }

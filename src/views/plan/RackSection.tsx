@@ -728,11 +728,11 @@ export default function RackSection({
               <SelectField
                 label="Leaf model"
                 info={{
-                  text: 'Leaf switches run metal-core, which configures them from the metal-api. Only models that run the partition’s network OS are offered; models the metal-stack hardware list does not name are marked.',
+                  text: 'Leaf switches run metal-core, which configures them from the metal-api. Picking a model that does not run the partition’s network OS switches the OS to one it runs; models the metal-stack hardware list does not name are marked.',
                   href: DOCS.hardware,
                 }}
                 value={rack.leafModelId}
-                options={switchOptions('leaf', partition.fabric.nos, rack.leafModelId)}
+                options={switchOptions('leaf', rack.leafModelId)}
                 onChange={(v) => patchRack(partition.id, rack.id, { leafModelId: v })}
               />
             </div>

@@ -223,21 +223,21 @@ export default function CentralRackSection({
           <SelectField
             label="Spine model"
             value={fabric.spineModelId}
-            options={switchOptions('spine', fabric.nos, fabric.spineModelId)}
+            options={switchOptions('spine', fabric.spineModelId)}
             onChange={(v) => patch({ spineModelId: v })}
           />
           {hasSuperspine && (
             <SelectField
               label="Superspine model"
               value={fabric.superspineModelId}
-              options={switchOptions('superspine', fabric.nos, fabric.superspineModelId)}
+              options={switchOptions('superspine', fabric.superspineModelId)}
               onChange={(v) => patch({ superspineModelId: v })}
             />
           )}
           <SelectField
             label="Storage leaf model"
             value={fabric.storageLeafModelId}
-            options={switchOptions('storage-leaf', fabric.nos, fabric.storageLeafModelId)}
+            options={switchOptions('storage-leaf', fabric.storageLeafModelId)}
             onChange={(v) => patch({ storageLeafModelId: v })}
           />
           <NumberField
@@ -252,7 +252,7 @@ export default function CentralRackSection({
           <SelectField
             label="Mgmt spine model"
             value={fabric.mgmt.spineModelId}
-            options={switchOptions('mgmt-spine', fabric.mgmt.nos, fabric.mgmt.spineModelId)}
+            options={switchOptions('mgmt-spine', fabric.mgmt.spineModelId)}
             onChange={(v) => patchMgmt({ spineModelId: v })}
           />
           <SelectField
@@ -262,7 +262,7 @@ export default function CentralRackSection({
               href: DOCS.metalBmc,
             }}
             value={fabric.mgmt.leafModelId}
-            options={switchOptions('mgmt-leaf', fabric.mgmt.nos, fabric.mgmt.leafModelId)}
+            options={switchOptions('mgmt-leaf', fabric.mgmt.leafModelId)}
             onChange={(v) => patchMgmt({ leafModelId: v })}
           />
           <NumberField
@@ -290,7 +290,7 @@ export default function CentralRackSection({
           <SelectField
             label="Network OS"
             info={{
-              text: 'SONiC distribution on this partition’s production switches (leaves, spines, superspines, exits and storage leaves). Each distribution runs only on some hardware, so it decides which switch models are offered, and it decides the support license every switch gets in the BOM. Broadcom’s Enterprise SONiC is the default: it is current, and Edgecore qualifies its switches for it. Edgecore’s own distribution is the one the official metal-stack hardware list verifies, but it is end-of-life at the vendor and closed to new customers. Asterfusion’s AsterNOS runs on Asterfusion switches and NVIDIA’s SONiC on NVIDIA Spectrum switches; neither is on the metal-stack list, and their licenses are not in the BOM yet.',
+              text: 'SONiC distribution on this partition’s production switches (leaves, spines, superspines, exits and storage leaves). Each distribution runs only on some hardware: picking a switch model that does not run the current one switches it to one the model runs, and switches left that do not run it are reported. It also decides the support license every switch gets in the BOM. Broadcom’s Enterprise SONiC is the default: it is current, and Edgecore qualifies its switches for it. Edgecore’s own distribution is the one the official metal-stack hardware list verifies, but it is end-of-life at the vendor and closed to new customers. Asterfusion’s AsterNOS runs on Asterfusion switches and NVIDIA’s SONiC on NVIDIA Spectrum switches; neither is on the metal-stack list, and their licenses are not in the BOM yet.',
               href: DOCS.hardware,
             }}
             value={fabric.nos}
@@ -303,7 +303,7 @@ export default function CentralRackSection({
           <SelectField
             label="Mgmt network OS"
             info={{
-              text: 'SONiC distribution on the mgmt spines and mgmt leaves, set apart from the production switches so these can run a distribution the management switches do not. It decides the mgmt switch models offered and their support licenses in the BOM.',
+              text: 'SONiC distribution on the mgmt spines and mgmt leaves, set apart from the production switches so these can run a distribution the management switches do not. Picking a mgmt switch model that does not run it switches it to one the model runs. It decides the support licenses of the mgmt switches in the BOM.',
               href: DOCS.hardware,
             }}
             value={fabric.mgmt.nos}

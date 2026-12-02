@@ -1,3 +1,4 @@
+import { nosForSwitch } from './catalog'
 import { defaultIpPlan } from './ipPlan'
 import { SCHEMA_VERSION } from './migrate'
 import { defaultControlPlane } from './plan'
@@ -112,6 +113,35 @@ export function newRack(partition: Partition, kind: Rack['kind']): Rack {
     return defaultRack(nextRackNames(partition, 1)[0], kind, partition.rackDefaults)
   const [left, middle, right] = nextRackNames(partition, 3)
   return defaultRack(nextGroupName(partition), kind, partition.rackDefaults, [left, middle, right])
+}
+
+const PRODUCTION_SWITCHES = [
+  'spineModelId',
+  'superspineModelId',
+  'exitModelId',
+  'storageLeafModelId',
+] as const
+const MGMT_SWITCHES = ['spineModelId', 'leafModelId'] as const
+
+/** `after` (an edit of `before`) with each network's NOS following a newly
+ *  picked switch model: picking a model that does not run the network's
+ *  NOS moves the network to one it does, so no model is ever locked out.
+ *  An edit that sets the NOS itself keeps it. Other switches of the network
+ *  that do not run the new NOS are left for validation to report. */
+export function withSwitchNos(before: FabricConfig, after: FabricConfig): FabricConfig {
+  let { nos } = after
+  if (nos === before.nos) {
+    for (const key of PRODUCTION_SWITCHES) {
+      if (after[key] !== before[key]) nos = nosForSwitch(nos, after[key])
+    }
+  }
+  let mgmtNos = after.mgmt.nos
+  if (mgmtNos === before.mgmt.nos) {
+    for (const key of MGMT_SWITCHES) {
+      if (after.mgmt[key] !== before.mgmt[key]) mgmtNos = nosForSwitch(mgmtNos, after.mgmt[key])
+    }
+  }
+  return { ...after, nos, mgmt: { ...after.mgmt, nos: mgmtNos } }
 }
 
 /** `rack` switched to `kind`, renamed so every physical rack keeps a unique
