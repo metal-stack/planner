@@ -8,6 +8,7 @@ import {
   createEmptyPlan,
   defaultPartition,
   newRack,
+  withLeafNos,
   withRackKind,
   withSwitchNos,
 } from '../model/defaults'
@@ -215,12 +216,11 @@ export const usePlanStore = create<PlannerState>()(
           set((s) => ({
             plan: mapPartition(s.plan, partitionId, (p) => ({
               ...p,
-              // A leaf model that does not run the partition's NOS moves
-              // the production fabric to one it does.
-              fabric: patch.leafModelId
-                ? { ...p.fabric, nos: nosForSwitch(p.fabric.nos, patch.leafModelId) }
-                : p.fabric,
-              racks: p.racks.map((r) => (r.id === rackId ? { ...r, ...patch } : r)),
+              // A leaf model that does not run the rack's NOS gives the
+              // rack its own, in the same undoable edit.
+              racks: p.racks.map((r) =>
+                r.id === rackId ? withLeafNos(p, r, { ...r, ...patch }) : r,
+              ),
             })),
           })),
         setRackKind: (partitionId, rackId, kind) =>

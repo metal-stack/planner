@@ -5,6 +5,7 @@ import {
   nextGroupName,
   nextRackNames,
   physicalRackNames,
+  withLeafNos,
   withRackKind,
   withSwitchNos,
 } from './defaults'
@@ -95,5 +96,40 @@ describe('withSwitchNos', () => {
       nos: 'edgecore-sonic',
     })
     expect(after.nos).toBe('edgecore-sonic')
+  })
+})
+
+describe('withLeafNos', () => {
+  it('gives the rack its own NOS when its new leaf model does not run the partition one', () => {
+    const p = partition()
+    const rack = p.racks[0]
+    const after = withLeafNos(p, rack, { ...rack, leafModelId: 'switch-cx532p' })
+    expect(after.nos).toBe('asterfusion-asternos')
+    // The partition itself is not touched.
+    expect(p.fabric.nos).toBe('broadcom-sonic')
+  })
+
+  it('drops the override once the leaf runs the partition NOS again', () => {
+    const p = partition()
+    const rack = {
+      ...p.racks[0],
+      leafModelId: 'switch-cx532p',
+      nos: 'asterfusion-asternos' as const,
+    }
+    expect(withLeafNos(p, rack, { ...rack, leafModelId: 'switch-as7726' }).nos).toBeUndefined()
+  })
+
+  it('keeps an override the new leaf runs, and one the edit sets itself', () => {
+    const p = partition()
+    const rack = { ...p.racks[0], nos: 'edgecore-sonic' as const }
+    expect(withLeafNos(p, rack, { ...rack, leafModelId: 'switch-as7712' }).nos).toBe(
+      'edgecore-sonic',
+    )
+    const after = withLeafNos(p, p.racks[0], {
+      ...p.racks[0],
+      leafModelId: 'switch-cx532p',
+      nos: 'nvidia-sonic',
+    })
+    expect(after.nos).toBe('nvidia-sonic')
   })
 })

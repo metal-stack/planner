@@ -16,7 +16,7 @@ import {
 } from '../../model/catalog'
 import { useState } from 'react'
 import { chassisPositions, groupConfig, nodeConfig } from '../../model/nodeConfig'
-import type { DriveConfig, NodeConfig, Partition, Rack, ServerGroup } from '../../model/plan'
+import type { DriveConfig, Nos, NodeConfig, Partition, Rack, ServerGroup } from '../../model/plan'
 import { nodeSizes, resolveNodeCompute } from '../../model/sizes'
 import { formatTally, rackNodes } from '../../derive/nodes'
 import { formatGbps, formatRatio, rackBandwidth } from '../../derive/bandwidth'
@@ -29,7 +29,7 @@ import IssueBadges from './IssueBadges'
 import { rackAnchor } from './navigate'
 import { ACTION_ICON, Icon, SECTION_ICON } from '../icons'
 import RackWidthField from './RackWidthField'
-import { optionLabel, serverOptions, switchOptions } from './options'
+import { leafNosOptions, optionLabel, serverOptions, switchOptions } from './options'
 
 /** Catalog choices with an optional default and any incompatible current selection. */
 function catalogOptions(items: CatalogItem[], id?: string, defaultLabel?: string) {
@@ -689,7 +689,8 @@ export default function RackSection({
           Advanced{' '}
           <span className="font-normal text-gray-500">
             · {rack.widthInches}″ {rack.widthInches === 21 ? 'ORV3' : 'EIA'}, rack format,{' '}
-            {rack.memberNames ? 'rack names, ' : ''}leaves, height and power budget
+            {rack.memberNames ? 'rack names, ' : ''}leaves and their network OS, height and power
+            budget
           </span>
           {advancedIssues.length > 0 && (
             <span className="ml-2 inline-flex align-middle">
@@ -728,12 +729,26 @@ export default function RackSection({
               <SelectField
                 label="Leaf model"
                 info={{
-                  text: 'Leaf switches run metal-core, which configures them from the metal-api. Picking a model that does not run the partition’s network OS switches the OS to one it runs; models the metal-stack hardware list does not name are marked.',
+                  text: 'Leaf switches run metal-core, which configures them from the metal-api. Picking a model that does not run the rack’s network OS switches this rack’s OS to one it runs, leaving the rest of the partition as it is; models the metal-stack hardware list does not name are marked.',
                   href: DOCS.hardware,
                 }}
                 value={rack.leafModelId}
                 options={switchOptions('leaf', rack.leafModelId)}
                 onChange={(v) => patchRack(partition.id, rack.id, { leafModelId: v })}
+              />
+            </div>
+            <div className="w-64">
+              <SelectField
+                label="Leaf network OS"
+                info={{
+                  text: 'SONiC distribution on this rack’s leaves, which decides their support licenses in the BOM. Only the distributions the rack’s leaf model runs are offered. By default the rack follows the partition’s network OS, set in the central rack’s Advanced section; choosing one here keeps it for this rack whatever the partition uses.',
+                  href: DOCS.hardware,
+                }}
+                value={rack.nos ?? ''}
+                options={leafNosOptions(partition.fabric.nos, rack.nos, rack.leafModelId)}
+                onChange={(v) =>
+                  patchRack(partition.id, rack.id, { nos: v ? (v as Nos) : undefined })
+                }
               />
             </div>
             <div className="w-24">

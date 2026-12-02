@@ -721,6 +721,25 @@ describe('network OS and unverified switches', () => {
     ])
   })
 
+  it("checks a rack's leaves against the rack's own NOS", () => {
+    const plan = basePlan()
+    const rack = plan.partitions[0].racks[0]
+    rack.leafModelId = 'switch-cx532p'
+    rack.nos = 'asterfusion-asternos'
+    expect(errors(plan).filter((m) => m.includes('does not run'))).toEqual([])
+    rack.nos = 'nvidia-sonic'
+    const issue = validatePlan(plan).find((i) => i.message.includes('does not run'))
+    expect(issue?.message).toBe(
+      'Leaf switch: CX532P-N does not run NVIDIA SONiC, the rack’s network OS. ' +
+        'Pick a model that runs it, or change the network OS.',
+    )
+    expect(issue?.target).toEqual({
+      partitionId: plan.partitions[0].id,
+      rackId: rack.id,
+      field: 'advanced',
+    })
+  })
+
   it('checks the control plane rack leaves against the host partition NOS', () => {
     const plan = asterfusionPlan()
     plan.controlPlane = {

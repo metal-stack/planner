@@ -144,6 +144,17 @@ export function withSwitchNos(before: FabricConfig, after: FabricConfig): Fabric
   return { ...after, nos, mgmt: { ...after.mgmt, nos: mgmtNos } }
 }
 
+/** `after` (an edit of `before`) with the rack's NOS following a newly
+ *  picked leaf model: one that does not run the rack's NOS gives the rack
+ *  an override the model runs, or drops the override when that is the
+ *  partition's NOS anyway. An edit that sets the NOS itself keeps it; the
+ *  rest of the partition is never touched. */
+export function withLeafNos(partition: Partition, before: Rack, after: Rack): Rack {
+  if (after.leafModelId === before.leafModelId || after.nos !== before.nos) return after
+  const nos = nosForSwitch(after.nos ?? partition.fabric.nos, after.leafModelId)
+  return { ...after, nos: nos === partition.fabric.nos ? undefined : nos }
+}
+
 /** `rack` switched to `kind`, renamed so every physical rack keeps a unique
  *  name: a single rack becomes the left rack of the new group (the two new
  *  racks take the next free numbers); a group becomes its middle rack, the

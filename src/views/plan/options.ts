@@ -1,5 +1,14 @@
 import type { CatalogItem, NosOption, SwitchRole } from '../../model/catalog'
-import { catalog, cpuLabel, itemLabel, nosLabel, switchesForRole } from '../../model/catalog'
+import {
+  catalog,
+  cpuLabel,
+  itemLabel,
+  nosLabel,
+  nosOptions,
+  runsNos,
+  switchesForRole,
+} from '../../model/catalog'
+import type { Nos } from '../../model/plan'
 import type { SelectOption, SelectOptionGroup } from './fields'
 
 export function optionLabel(item: CatalogItem): string {
@@ -64,12 +73,41 @@ export function switchOptions(role: SwitchRole, currentId: string): SelectOption
 /** How a NOS is named in the dropdown, with the caveat that matters at the
  *  moment of choosing: Edgecore's distribution is verified by metal-stack
  *  but end-of-life; the others are not in that list. */
-export function nosOptionLabel(option: NosOption): string {
+export function nosOptionLabel(option: NosOption, ...extra: string[]): string {
   const license = option.licenses['100g']
-  const note = option.verified
-    ? license && catalog[license]?.availability === 'eol'
-      ? 'end of life'
-      : ''
-    : 'not on the metal-stack list'
-  return note ? `${nosLabel(option.id)} (${note})` : nosLabel(option.id)
+  const notes = [
+    option.verified
+      ? license && catalog[license]?.availability === 'eol'
+        ? 'end of life'
+        : ''
+      : 'not on the metal-stack list',
+    ...extra,
+  ].filter(Boolean)
+  return notes.length ? `${nosLabel(option.id)} (${notes.join(', ')})` : nosLabel(option.id)
+}
+
+/** Network OS choices for a rack's leaves: the partition default (value
+ *  '') and every NOS the leaf model runs. A current choice the model does
+ *  not run (the partition's NOS changed, or an imported plan) stays listed,
+ *  marked, so the select still shows what the plan holds; validation
+ *  reports it. */
+export function leafNosOptions(
+  partitionNos: Nos,
+  rackNos: Nos | undefined,
+  leafModelId: string,
+): SelectOption[] {
+  const notRun = `not run by ${itemLabel(leafModelId)}`
+  const options: SelectOption[] = []
+  const defaultRuns = runsNos(leafModelId, partitionNos)
+  if (defaultRuns || rackNos === undefined) {
+    const notes = [nosLabel(partitionNos), ...(defaultRuns ? [] : [notRun])]
+    options.push({ value: '', label: `Partition default (${notes.join(', ')})` })
+  }
+  for (const option of nosOptions) {
+    const runs = runsNos(leafModelId, option.id)
+    if (runs || option.id === rackNos) {
+      options.push({ value: option.id, label: nosOptionLabel(option, ...(runs ? [] : [notRun])) })
+    }
+  }
+  return options
 }

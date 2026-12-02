@@ -14,6 +14,7 @@ import {
   type Nos,
   type Partition,
   type Plan,
+  rackNos,
   type Rack,
   type RackWidth,
   type ServerGroup,
@@ -57,8 +58,8 @@ export { chassisCount } from './servers'
 //   linked twice (2x dual-port 100G NIC) to every exit switch — MTP trunk +
 //   2x 100G-SR4 per link — plus one OOB copper port each.
 // - Licenses: one NOS support license per switch, chosen by its network's
-//   NOS (`fabric.nos` for production, `fabric.mgmt.nos` for the mgmt
-//   spines and leaves) and the switch's `licenseClass` (catalog
+//   NOS (`fabric.nos` for production, a rack's own `nos` for its leaves
+//   when set, `fabric.mgmt.nos` for the mgmt spines and leaves) and the switch's `licenseClass` (catalog
 //   `nosLicenseId`). A NOS without a license for the tier orders none.
 // - Mounting: height-based adapter estimates per 19-inch chassis/device in
 //   an ORv3 rack. Adapters inherit the mounted device's network and location.
@@ -627,7 +628,7 @@ function addPartition(
   for (const rack of partition.racks) {
     addSwitch(
       bom.on('production').at(rack.name, rack.widthInches),
-      fabric.nos,
+      rackNos(partition, rack),
       rack.leafModelId,
       rack.leafCount,
       `${rack.leafCount} leaves`,

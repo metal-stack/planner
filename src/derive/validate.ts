@@ -20,6 +20,7 @@ import {
 import { configBuckets, positionListLabel } from '../model/nodeConfig'
 import {
   mgmtDeviceCount,
+  rackNos,
   type Nos,
   type NodeConfig,
   type Partition,
@@ -123,6 +124,7 @@ function checkSwitchRole(
   role: SwitchRole,
   label: string,
   nos: Nos,
+  whose: string = role.startsWith('mgmt-') ? 'the management' : 'the production',
 ): void {
   const item = catalog[modelId]
   if (!item) {
@@ -138,12 +140,11 @@ function checkSwitchRole(
     )
   }
   if (!runsNos(modelId, nos)) {
-    const network = role.startsWith('mgmt-') ? 'management' : 'production'
     report(
       issues,
       scope,
       'error',
-      `${label}: ${itemLabel(modelId)} does not run ${nosLabel(nos)}, the ${network} network OS. ` +
+      `${label}: ${itemLabel(modelId)} does not run ${nosLabel(nos)}, ${whose} network OS. ` +
         'Pick a model that runs it, or change the network OS.',
     )
   }
@@ -177,7 +178,15 @@ function validateRack(issues: Issue[], partition: Partition, rack: Rack): void {
   }
   // Leaf model and count are edited in the rack's Advanced section.
   const inAdvanced: Scope = { ...scope, target: { ...scope.target, field: 'advanced' } }
-  checkSwitchRole(issues, inAdvanced, rack.leafModelId, 'leaf', 'Leaf switch', partition.fabric.nos)
+  checkSwitchRole(
+    issues,
+    inAdvanced,
+    rack.leafModelId,
+    'leaf',
+    'Leaf switch',
+    rackNos(partition, rack),
+    rack.nos ? 'the rack’s' : undefined,
+  )
 
   const nodes = rack.servers.reduce((n, g) => n + g.count, 0)
   if (nodes > 0 && rack.leafCount === 0) {

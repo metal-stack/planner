@@ -180,3 +180,44 @@ describe('rack format controls', () => {
     expect(imported.messages.some((message) => message.includes('requires a 21″ rack'))).toBe(true)
   })
 })
+
+describe('leaf network OS', () => {
+  function nosOptionsHtml(plan: Plan): string {
+    const { html } = renderImportedRack(plan)
+    const start = html.indexOf('<select', html.indexOf('Leaf network OS'))
+    return html.slice(start, html.indexOf('</select>', start))
+  }
+
+  it('offers only the distributions the leaf model runs', () => {
+    const html = nosOptionsHtml(createEmptyPlan())
+    expect(html).toContain('value="" selected="">Partition default (Broadcom Enterprise SONiC)')
+    expect(html).toContain('value="broadcom-sonic"')
+    expect(html).toContain('value="edgecore-sonic"')
+    expect(html).not.toContain('value="asterfusion-asternos"')
+    expect(html).not.toContain('value="nvidia-sonic"')
+  })
+
+  it('offers an Asterfusion leaf only AsterNOS beside the partition default', () => {
+    const plan = createEmptyPlan()
+    const rack = plan.partitions[0].racks[0]
+    rack.leafModelId = 'switch-cx532p'
+    rack.nos = 'asterfusion-asternos'
+    const html = nosOptionsHtml(plan)
+    expect(html).toContain('value="asterfusion-asternos" selected=""')
+    expect(html).not.toContain('value="broadcom-sonic"')
+    expect(html).not.toContain('value="nvidia-sonic"')
+    // The partition default is not run by the leaf, and not current: hidden.
+    expect(html).not.toContain('value=""')
+  })
+
+  it('keeps a current choice the leaf does not run visible, marked', () => {
+    const plan = createEmptyPlan()
+    plan.partitions[0].racks[0].leafModelId = 'switch-cx532p'
+    const html = nosOptionsHtml(plan)
+    expect(html).toContain(
+      'value="" selected="">Partition default (Broadcom Enterprise SONiC, not run by CX532P-N)',
+    )
+    expect(html).toContain('value="asterfusion-asternos"')
+    expect(html).not.toContain('value="edgecore-sonic"')
+  })
+})

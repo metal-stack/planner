@@ -297,6 +297,15 @@ describe('deriveBom licenses', () => {
     expect(quantity(plan, 'lic-sonic-eb-10g')).toBe(0)
   })
 
+  it("licenses a rack's leaves under the rack's own NOS", () => {
+    const plan = createEmptyPlan()
+    const rack = plan.partitions[0].racks[0]
+    rack.nos = 'edgecore-sonic'
+    // 2 spines + 2 exits stay on Broadcom; the rack's 2 leaves move.
+    expect(quantity(plan, 'lic-sonic-eb-100g')).toBe(4)
+    expect(quantity(plan, 'lic-sonic-100g')).toBe(2)
+  })
+
   it('orders no license for a NOS without one, or for a switch not running it', () => {
     const plan = createEmptyPlan()
     const fabric = plan.partitions[0].fabric

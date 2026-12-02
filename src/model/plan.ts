@@ -126,6 +126,9 @@ export const RackSchema = z.object({
   maxPowerWatts: z.number().int().positive().default(10000),
   leafModelId: z.string(),
   leafCount: z.number().int().min(0),
+  /** Network OS of this rack's leaves; absent = the partition's production
+   *  NOS (`fabric.nos`), which it then follows. See `rackNos()`. */
+  nos: NosSchema.optional(),
   servers: z.array(ServerGroupSchema),
 })
 export type Rack = z.infer<typeof RackSchema>
@@ -204,6 +207,12 @@ export const PartitionSchema = z.object({
   }),
 })
 export type Partition = z.infer<typeof PartitionSchema>
+
+/** Network OS of a rack's leaves: its own override, else the partition's
+ *  production NOS. */
+export function rackNos(partition: Partition, rack: Rack): Nos {
+  return rack.nos ?? partition.fabric.nos
+}
 
 /** External attachment points (internet uplink, company networks, storage
  *  backends). They attach at the exit switches of a partition. */
