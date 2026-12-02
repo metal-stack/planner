@@ -1,12 +1,6 @@
 import RackWidthField from './RackWidthField'
 import { rackUnit } from '../../model/catalog'
-import {
-  itemLabel,
-  nosOptions,
-  serversForUsage,
-  switchesForRole,
-  type SwitchRole,
-} from '../../model/catalog'
+import { itemLabel, nosOptionsForRoles, serversForUsage } from '../../model/catalog'
 import type { FabricConfig, MgmtNetwork, Partition } from '../../model/plan'
 import { formatTally, partitionNodes } from '../../derive/nodes'
 import { formatGbps, formatRatio, spineBandwidth } from '../../derive/bandwidth'
@@ -19,14 +13,12 @@ import InfoBubble from './InfoBubble'
 import IssueBadges from './IssueBadges'
 import { fabricAnchor } from './navigate'
 import { Icon, SECTION_ICON } from '../icons'
-import { nosOptionLabel, optionLabel, serverOptions } from './options'
+import { nosOptionLabel, serverOptions, switchOptions } from './options'
 
-function switchOptions(role: SwitchRole) {
-  return switchesForRole(role).map((i) => ({
-    value: i.id,
-    label: optionLabel(i),
-  }))
-}
+// Each network is offered only the NOS options it has switches for: the
+// management switches run fewer distributions than the production ones.
+const productionNosOptions = nosOptionsForRoles(['leaf', 'spine'])
+const mgmtNosOptions = nosOptionsForRoles(['mgmt-spine', 'mgmt-leaf'])
 
 /** The central rack's models while their pickers are folded away:
  *  production switches once each, then the management gear. */
@@ -231,21 +223,21 @@ export default function CentralRackSection({
           <SelectField
             label="Spine model"
             value={fabric.spineModelId}
-            options={switchOptions('spine')}
+            options={switchOptions('spine', fabric.spineModelId)}
             onChange={(v) => patch({ spineModelId: v })}
           />
           {hasSuperspine && (
             <SelectField
               label="Superspine model"
               value={fabric.superspineModelId}
-              options={switchOptions('superspine')}
+              options={switchOptions('superspine', fabric.superspineModelId)}
               onChange={(v) => patch({ superspineModelId: v })}
             />
           )}
           <SelectField
             label="Storage leaf model"
             value={fabric.storageLeafModelId}
-            options={switchOptions('storage-leaf')}
+            options={switchOptions('storage-leaf', fabric.storageLeafModelId)}
             onChange={(v) => patch({ storageLeafModelId: v })}
           />
           <NumberField
@@ -260,7 +252,7 @@ export default function CentralRackSection({
           <SelectField
             label="Mgmt spine model"
             value={fabric.mgmt.spineModelId}
-            options={switchOptions('mgmt-spine')}
+            options={switchOptions('mgmt-spine', fabric.mgmt.spineModelId)}
             onChange={(v) => patchMgmt({ spineModelId: v })}
           />
           <SelectField
@@ -270,7 +262,7 @@ export default function CentralRackSection({
               href: DOCS.metalBmc,
             }}
             value={fabric.mgmt.leafModelId}
-            options={switchOptions('mgmt-leaf')}
+            options={switchOptions('mgmt-leaf', fabric.mgmt.leafModelId)}
             onChange={(v) => patchMgmt({ leafModelId: v })}
           />
           <NumberField
@@ -298,15 +290,28 @@ export default function CentralRackSection({
           <SelectField
             label="Network OS"
             info={{
-              text: 'SONiC distribution on this partition’s switches, which decides the support license every switch gets in the BOM. Broadcom’s Enterprise SONiC is the default: it is current, and Edgecore qualifies its switches for it. Edgecore’s own distribution is the one the official metal-stack hardware list verifies, but it is end-of-life at the vendor and closed to new customers.',
+              text: 'SONiC distribution on this partition’s production switches (leaves, spines, superspines, exits and storage leaves). A rack can choose its own for its leaves in its Advanced section; the others follow this one. Each distribution runs only on some hardware: picking a switch model that does not run the current one switches it to one the model runs, and switches left that do not run it are reported. It also decides the support license every switch gets in the BOM. Broadcom’s Enterprise SONiC is the default: it is current, and Edgecore qualifies its switches for it. Edgecore’s own distribution is the one the official metal-stack hardware list verifies, but it is end-of-life at the vendor and closed to new customers. Asterfusion’s AsterNOS runs on Asterfusion switches and NVIDIA’s SONiC on NVIDIA Spectrum switches; neither is on the metal-stack list, and their licenses are not in the BOM yet.',
               href: DOCS.hardware,
             }}
             value={fabric.nos}
-            options={nosOptions.map((option) => ({
+            options={productionNosOptions.map((option) => ({
               value: option.id,
               label: nosOptionLabel(option),
             }))}
             onChange={(v) => patch({ nos: v as FabricConfig['nos'] })}
+          />
+          <SelectField
+            label="Mgmt network OS"
+            info={{
+              text: 'SONiC distribution on the mgmt spines and mgmt leaves, set apart from the production switches so these can run a distribution the management switches do not. Picking a mgmt switch model that does not run it switches it to one the model runs. It decides the support licenses of the mgmt switches in the BOM.',
+              href: DOCS.hardware,
+            }}
+            value={fabric.mgmt.nos}
+            options={mgmtNosOptions.map((option) => ({
+              value: option.id,
+              label: nosOptionLabel(option),
+            }))}
+            onChange={(v) => patchMgmt({ nos: v as MgmtNetwork['nos'] })}
           />
           <NumberField
             label="Links per leaf ↔ spine pair"

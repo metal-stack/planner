@@ -1,5 +1,14 @@
-import type { CatalogItem, NosOption } from '../../model/catalog'
-import { catalog, cpuLabel, itemLabel, nosLabel } from '../../model/catalog'
+import type { CatalogItem, NosOption, SwitchRole } from '../../model/catalog'
+import {
+  catalog,
+  cpuLabel,
+  itemLabel,
+  nosLabel,
+  nosOptions,
+  runsNos,
+  switchesForRole,
+} from '../../model/catalog'
+import type { Nos } from '../../model/plan'
 import type { SelectOption, SelectOptionGroup } from './fields'
 
 export function optionLabel(item: CatalogItem): string {
@@ -7,6 +16,7 @@ export function optionLabel(item: CatalogItem): string {
     item.status === 'alpha' ? 'alpha' : '',
     item.availability === 'eol' ? 'end of life' : '',
     item.availability === 'withdrawn' ? 'withdrawn' : '',
+    item.category === 'switch' && !item.status ? 'not on the metal-stack list' : '',
   ].filter(Boolean)
   if (item.category === 'cpu') return cpuLabel(item, ...notes)
   const label =
@@ -49,14 +59,55 @@ export function serverOptions(
   return options
 }
 
+/** Every switch model that fits a role, whatever its network's NOS:
+ *  picking one the NOS does not run moves the network to one it does. */
+export function switchOptions(role: SwitchRole, currentId: string): SelectOption[] {
+  const items = switchesForRole(role)
+  const options = items.map((item) => ({ value: item.id, label: optionLabel(item) }))
+  if (!items.some((item) => item.id === currentId)) {
+    options.push({ value: currentId, label: `${itemLabel(currentId)} (incompatible)` })
+  }
+  return options
+}
+
 /** How a NOS is named in the dropdown, with the caveat that matters at the
  *  moment of choosing: Edgecore's distribution is verified by metal-stack
- *  but end-of-life; Broadcom's is current but not in that list. */
-export function nosOptionLabel(option: NosOption): string {
-  const note = option.verified
-    ? catalog[option.licenses['100g']]?.availability === 'eol'
-      ? 'end of life'
-      : ''
-    : 'not on the metal-stack list'
-  return note ? `${nosLabel(option.id)} (${note})` : nosLabel(option.id)
+ *  but end-of-life; the others are not in that list. */
+export function nosOptionLabel(option: NosOption, ...extra: string[]): string {
+  const license = option.licenses['100g']
+  const notes = [
+    option.verified
+      ? license && catalog[license]?.availability === 'eol'
+        ? 'end of life'
+        : ''
+      : 'not on the metal-stack list',
+    ...extra,
+  ].filter(Boolean)
+  return notes.length ? `${nosLabel(option.id)} (${notes.join(', ')})` : nosLabel(option.id)
+}
+
+/** Network OS choices for a rack's leaves: the partition default (value
+ *  '') and every NOS the leaf model runs. A current choice the model does
+ *  not run (the partition's NOS changed, or an imported plan) stays listed,
+ *  marked, so the select still shows what the plan holds; validation
+ *  reports it. */
+export function leafNosOptions(
+  partitionNos: Nos,
+  rackNos: Nos | undefined,
+  leafModelId: string,
+): SelectOption[] {
+  const notRun = `not run by ${itemLabel(leafModelId)}`
+  const options: SelectOption[] = []
+  const defaultRuns = runsNos(leafModelId, partitionNos)
+  if (defaultRuns || rackNos === undefined) {
+    const notes = [nosLabel(partitionNos), ...(defaultRuns ? [] : [notRun])]
+    options.push({ value: '', label: `Partition default (${notes.join(', ')})` })
+  }
+  for (const option of nosOptions) {
+    const runs = runsNos(leafModelId, option.id)
+    if (runs || option.id === rackNos) {
+      options.push({ value: option.id, label: nosOptionLabel(option, ...(runs ? [] : [notRun])) })
+    }
+  }
+  return options
 }

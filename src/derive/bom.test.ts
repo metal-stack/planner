@@ -285,13 +285,41 @@ describe('deriveBom licenses', () => {
     expect(quantity(plan, 'lic-sonic-25g')).toBe(0)
   })
 
-  it('swaps the whole license set when the partition picks another NOS', () => {
+  it('licenses each network under its own NOS', () => {
     const plan = createEmptyPlan()
     plan.partitions[0].fabric.nos = 'edgecore-sonic'
+    // Production switches follow fabric.nos, mgmt switches mgmt.nos.
     expect(quantity(plan, 'lic-sonic-100g')).toBe(6)
-    expect(quantity(plan, 'lic-sonic-25g')).toBe(3)
     expect(quantity(plan, 'lic-sonic-eb-100g')).toBe(0)
+    expect(quantity(plan, 'lic-sonic-eb-10g')).toBe(3)
+    plan.partitions[0].fabric.mgmt.nos = 'edgecore-sonic'
+    expect(quantity(plan, 'lic-sonic-25g')).toBe(3)
     expect(quantity(plan, 'lic-sonic-eb-10g')).toBe(0)
+  })
+
+  it("licenses a rack's leaves under the rack's own NOS", () => {
+    const plan = createEmptyPlan()
+    const rack = plan.partitions[0].racks[0]
+    rack.nos = 'edgecore-sonic'
+    // 2 spines + 2 exits stay on Broadcom; the rack's 2 leaves move.
+    expect(quantity(plan, 'lic-sonic-eb-100g')).toBe(4)
+    expect(quantity(plan, 'lic-sonic-100g')).toBe(2)
+  })
+
+  it('orders no license for a NOS without one, or for a switch not running it', () => {
+    const plan = createEmptyPlan()
+    const fabric = plan.partitions[0].fabric
+    fabric.nos = 'asterfusion-asternos'
+    fabric.spineModelId = 'switch-cx532p'
+    fabric.exitModelId = 'switch-cx532p'
+    plan.partitions[0].racks[0].leafModelId = 'switch-cx532p'
+    expect(quantity(plan, 'switch-cx532p')).toBe(6)
+    expect(quantity(plan, 'lic-sonic-eb-100g')).toBe(0)
+    expect(quantity(plan, 'lic-sonic-100g')).toBe(0)
+    // An Edgecore switch left under AsterNOS is a validation error, and
+    // orders no license either.
+    fabric.exitModelId = 'switch-as7726'
+    expect(quantity(plan, 'lic-sonic-eb-100g')).toBe(0)
   })
 
   it('names the NOS in the reason, so the license line explains itself', () => {

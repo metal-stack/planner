@@ -557,6 +557,7 @@ describe('validatePlan GPUs and vendor availability', () => {
   it('warns about the license set once a partition picks Edgecore SONiC', () => {
     const plan = createEmptyPlan()
     plan.partitions[0].fabric.nos = 'edgecore-sonic'
+    plan.partitions[0].fabric.mgmt.nos = 'edgecore-sonic'
     expect(
       staleWarnings(plan)
         .map((i) => i.message.split(' ')[0])
@@ -685,5 +686,83 @@ describe('control plane validation', () => {
     // The rack's own two leaves plus the control plane rack's three.
     const spine = validatePlan(plan).find((i) => i.message.includes('Spine capacity'))
     expect(spine?.message).toContain('5 leaves × 10')
+  })
+})
+
+describe('network OS and unverified switches', () => {
+  function asterfusionPlan(): Plan {
+    const plan = basePlan()
+    const fabric = plan.partitions[0].fabric
+    fabric.nos = 'asterfusion-asternos'
+    fabric.spineModelId = 'switch-cx532p'
+    fabric.exitModelId = 'switch-cx532p'
+    fabric.superspineModelId = 'switch-cx532p'
+    fabric.storageLeafModelId = 'switch-cx532p'
+    for (const rack of plan.partitions[0].racks) rack.leafModelId = 'switch-cx532p'
+    return plan
+  }
+
+  it('accepts a production fabric on its NOS with mgmt switches on theirs', () => {
+    expect(errors(asterfusionPlan())).toEqual([])
+  })
+
+  it('reports a switch that does not run its network OS', () => {
+    const plan = asterfusionPlan()
+    plan.partitions[0].racks[0].leafModelId = 'switch-as7726'
+    plan.partitions[0].fabric.mgmt.nos = 'nvidia-sonic'
+    const nosErrors = errors(plan).filter((m) => m.includes('does not run'))
+    expect(nosErrors).toEqual([
+      'Mgmt spine: AS4630-54TE does not run NVIDIA SONiC, the management network OS. ' +
+        'Pick a model that runs it, or change the network OS.',
+      'Mgmt leaf: AS4630-54TE does not run NVIDIA SONiC, the management network OS. ' +
+        'Pick a model that runs it, or change the network OS.',
+      'Leaf switch: AS7726-32X does not run Asterfusion AsterNOS, the production network OS. ' +
+        'Pick a model that runs it, or change the network OS.',
+    ])
+  })
+
+  it("checks a rack's leaves against the rack's own NOS", () => {
+    const plan = basePlan()
+    const rack = plan.partitions[0].racks[0]
+    rack.leafModelId = 'switch-cx532p'
+    rack.nos = 'asterfusion-asternos'
+    expect(errors(plan).filter((m) => m.includes('does not run'))).toEqual([])
+    rack.nos = 'nvidia-sonic'
+    const issue = validatePlan(plan).find((i) => i.message.includes('does not run'))
+    expect(issue?.message).toBe(
+      'Leaf switch: CX532P-N does not run NVIDIA SONiC, the rack’s network OS. ' +
+        'Pick a model that runs it, or change the network OS.',
+    )
+    expect(issue?.target).toEqual({
+      partitionId: plan.partitions[0].id,
+      rackId: rack.id,
+      field: 'advanced',
+    })
+  })
+
+  it('checks the control plane rack leaves against the host partition NOS', () => {
+    const plan = asterfusionPlan()
+    plan.controlPlane = {
+      ...plan.controlPlane,
+      hosting: 'on-prem',
+      placement: 'own-rack',
+      nodeCount: 3,
+    }
+    plan.controlPlane.rack.leafModelId = 'switch-as7726'
+    const issue = validatePlan(plan).find((i) => i.message.includes('does not run'))
+    expect(issue?.target).toEqual({ section: 'control-plane' })
+    plan.controlPlane.rack.leafModelId = 'switch-cx532p'
+    expect(errors(plan).filter((m) => m.includes('does not run'))).toEqual([])
+  })
+
+  it('warns once per ordered switch model the metal-stack list does not name', () => {
+    const unverified = (plan: Plan) =>
+      validatePlan(plan)
+        .filter((i) => i.message.includes('not on the metal-stack hardware list'))
+        .map((i) => i.message)
+    expect(unverified(basePlan())).toEqual([])
+    expect(unverified(asterfusionPlan())).toEqual([
+      'CX532P-N is not on the metal-stack hardware list, so metal-stack has not verified it.',
+    ])
   })
 })

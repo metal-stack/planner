@@ -2,8 +2,16 @@ import { create, useStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { persist } from 'zustand/middleware'
 import { temporal } from 'zundo'
-import { catalog } from '../model/catalog'
-import { createEmptyPlan, defaultPartition, newRack, withRackKind } from '../model/defaults'
+import { controlPlaneHost } from '../derive/controlPlane'
+import { catalog, nosForSwitch } from '../model/catalog'
+import {
+  createEmptyPlan,
+  defaultPartition,
+  newRack,
+  withLeafNos,
+  withRackKind,
+  withSwitchNos,
+} from '../model/defaults'
 import { ipPresets, type IpFamily, type IpFamilyKey, type IpInfra } from '../model/ipPlan'
 import { migrateRawPlan, SCHEMA_VERSION } from '../model/migrate'
 import { normalizePlan } from '../model/normalize'
@@ -107,14 +115,25 @@ export const usePlanStore = create<PlannerState>()(
             plan: touched(s.plan, { controlPlane: { ...s.plan.controlPlane, ...patch } }),
           })),
         patchControlPlaneRack: (patch) =>
-          set((s) => ({
-            plan: touched(s.plan, {
+          set((s) => {
+            const plan = touched(s.plan, {
               controlPlane: {
                 ...s.plan.controlPlane,
                 rack: { ...s.plan.controlPlane.rack, ...patch },
               },
-            }),
-          })),
+            })
+            // The rack's leaves join the host partition's production
+            // fabric: a leaf model that does not run its NOS moves the
+            // fabric to one it does, in the same undoable edit.
+            const host = controlPlaneHost(plan)
+            if (!patch.leafModelId || !host) return { plan }
+            return {
+              plan: mapPartition(plan, host.id, (p) => ({
+                ...p,
+                fabric: { ...p.fabric, nos: nosForSwitch(p.fabric.nos, patch.leafModelId!) },
+              })),
+            }
+          }),
         patchIpInfra: (patch) =>
           set((s) => ({
             plan: touched(s.plan, {
@@ -176,7 +195,7 @@ export const usePlanStore = create<PlannerState>()(
           set((s) => ({
             plan: mapPartition(s.plan, partitionId, (p) => ({
               ...p,
-              fabric: { ...p.fabric, ...patch },
+              fabric: withSwitchNos(p.fabric, { ...p.fabric, ...patch }),
             })),
           })),
         addRack: (partitionId, kind = 'single') =>
@@ -195,7 +214,14 @@ export const usePlanStore = create<PlannerState>()(
           })),
         patchRack: (partitionId, rackId, patch) =>
           set((s) => ({
-            plan: mapRack(s.plan, partitionId, rackId, (r) => ({ ...r, ...patch })),
+            plan: mapPartition(s.plan, partitionId, (p) => ({
+              ...p,
+              // A leaf model that does not run the rack's NOS gives the
+              // rack its own, in the same undoable edit.
+              racks: p.racks.map((r) =>
+                r.id === rackId ? withLeafNos(p, r, { ...r, ...patch }) : r,
+              ),
+            })),
           })),
         setRackKind: (partitionId, rackId, kind) =>
           set((s) => ({

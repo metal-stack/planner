@@ -65,6 +65,26 @@ function cleanLegacyShapes(raw: RawPlan): RawPlan {
   return plan
 }
 
+/** `fabric.mgmt.nos` split off from `fabric.nos`, which used to license
+ *  every switch of a partition. A file without it gets the partition's NOS
+ *  rather than the schema default, so its mgmt switches keep the license
+ *  they had. Additive, so no format version bump. */
+function splitMgmtNos(raw: RawPlan): RawPlan {
+  if (!Array.isArray(raw.partitions)) return raw
+  return {
+    ...raw,
+    partitions: raw.partitions.map((partition) => {
+      if (!partition || typeof partition !== 'object') return partition
+      const p = partition as RawPlan
+      const fabric = p.fabric as RawPlan | undefined
+      const mgmt = fabric?.mgmt as RawPlan | undefined
+      if (!fabric || !mgmt || typeof mgmt !== 'object' || 'nos' in mgmt) return partition
+      if (typeof fabric.nos !== 'string') return partition
+      return { ...p, fabric: { ...fabric, mgmt: { ...mgmt, nos: fabric.nos } } }
+    }),
+  }
+}
+
 export type MigrationResult =
   { ok: true; plan: RawPlan; from: number } | { ok: false; error: string }
 
@@ -95,5 +115,6 @@ export function migrateRawPlan(raw: unknown): MigrationResult {
     }
     current = migrate(current)
   }
+  current = splitMgmtNos(current)
   return { ok: true, plan: { ...current, schemaVersion: SCHEMA_VERSION }, from: version }
 }

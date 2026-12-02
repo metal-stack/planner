@@ -1,6 +1,6 @@
 import RackWidthField from './RackWidthField'
 import { rackUnit } from '../../model/catalog'
-import { itemLabel, serversForUsage, switchesForRole } from '../../model/catalog'
+import { itemLabel, serversForUsage } from '../../model/catalog'
 import type { ControlPlane, Plan } from '../../model/plan'
 import { controlPlaneFootprint } from '../../derive/controlPlane'
 import { formatPower } from '../../derive/rackLayout'
@@ -12,7 +12,7 @@ import InfoBubble from './InfoBubble'
 import IssueBadges from './IssueBadges'
 import { CONTROL_PLANE_ANCHOR } from './navigate'
 import { Icon, SECTION_ICON } from '../icons'
-import { optionLabel, serverOptions } from './options'
+import { serverOptions, switchOptions } from './options'
 
 /** Where the metal-stack control plane runs. The deployment guide leaves
  *  the location open and asks only that the partitions can reach it, so
@@ -155,7 +155,7 @@ export default function ControlPlaneSection({ plan, issues }: { plan: Plan; issu
             <SelectField
               label="Leaf model"
               value={cp.rack.leafModelId}
-              options={switchesForRole('leaf').map((i) => ({ value: i.id, label: optionLabel(i) }))}
+              options={switchOptions('leaf', cp.rack.leafModelId)}
               onChange={(v) => patchRack({ leafModelId: v })}
             />
             <NumberField
