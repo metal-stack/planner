@@ -27,6 +27,7 @@ export function defaultFabric(): FabricConfig {
       leafModelId: 'switch-as4630',
       leafPerRack: 1,
       serverModelId: 'server-mgmt-121h',
+      nos: 'broadcom-sonic',
     },
     leafSpineLinks: 1,
     nonBlocking: false,

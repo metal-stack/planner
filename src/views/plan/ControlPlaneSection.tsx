@@ -1,8 +1,9 @@
 import RackWidthField from './RackWidthField'
 import { rackUnit } from '../../model/catalog'
-import { itemLabel, serversForUsage, switchesForRole } from '../../model/catalog'
+import { itemLabel, serversForUsage } from '../../model/catalog'
 import type { ControlPlane, Plan } from '../../model/plan'
-import { controlPlaneFootprint } from '../../derive/controlPlane'
+import { controlPlaneFootprint, controlPlaneHost } from '../../derive/controlPlane'
+import { defaultFabric } from '../../model/defaults'
 import { formatPower } from '../../derive/rackLayout'
 import type { Issue } from '../../derive/validate'
 import { usePlanStore } from '../../store/planStore'
@@ -12,7 +13,7 @@ import InfoBubble from './InfoBubble'
 import IssueBadges from './IssueBadges'
 import { CONTROL_PLANE_ANCHOR } from './navigate'
 import { Icon, SECTION_ICON } from '../icons'
-import { optionLabel, serverOptions } from './options'
+import { serverOptions, switchOptions } from './options'
 
 /** Where the metal-stack control plane runs. The deployment guide leaves
  *  the location open and asks only that the partitions can reach it, so
@@ -22,6 +23,8 @@ export default function ControlPlaneSection({ plan, issues }: { plan: Plan; issu
   const patch = usePlanStore((s) => s.patchControlPlane)
   const patchRack = usePlanStore((s) => s.patchControlPlaneRack)
   const cp = plan.controlPlane
+  // The rack's leaves join the host partition's production fabric.
+  const hostNos = (controlPlaneHost(plan)?.fabric ?? defaultFabric()).nos
   const own = issues.filter((i) => i.target.section === 'control-plane')
   const hasErrors = own.some((i) => i.severity === 'error')
   const onPrem = cp.hosting === 'on-prem'
@@ -155,7 +158,7 @@ export default function ControlPlaneSection({ plan, issues }: { plan: Plan; issu
             <SelectField
               label="Leaf model"
               value={cp.rack.leafModelId}
-              options={switchesForRole('leaf').map((i) => ({ value: i.id, label: optionLabel(i) }))}
+              options={switchOptions('leaf', hostNos, cp.rack.leafModelId)}
               onChange={(v) => patchRack({ leafModelId: v })}
             />
             <NumberField

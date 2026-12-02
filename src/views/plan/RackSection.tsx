@@ -12,7 +12,6 @@ import {
   itemLabel,
   nicsForServer,
   serversForUsage,
-  switchesForRole,
   type CatalogItem,
 } from '../../model/catalog'
 import { useState } from 'react'
@@ -30,7 +29,7 @@ import IssueBadges from './IssueBadges'
 import { rackAnchor } from './navigate'
 import { ACTION_ICON, Icon, SECTION_ICON } from '../icons'
 import RackWidthField from './RackWidthField'
-import { optionLabel, serverOptions } from './options'
+import { optionLabel, serverOptions, switchOptions } from './options'
 
 /** Catalog choices with an optional default and any incompatible current selection. */
 function catalogOptions(items: CatalogItem[], id?: string, defaultLabel?: string) {
@@ -729,14 +728,11 @@ export default function RackSection({
               <SelectField
                 label="Leaf model"
                 info={{
-                  text: 'Leaf switches run metal-core, which configures them from the metal-api, so they must be on the metal-stack hardware compatibility list. Only compatible models are offered.',
+                  text: 'Leaf switches run metal-core, which configures them from the metal-api. Only models that run the partition’s network OS are offered; models the metal-stack hardware list does not name are marked.',
                   href: DOCS.hardware,
                 }}
                 value={rack.leafModelId}
-                options={switchesForRole('leaf').map((i) => ({
-                  value: i.id,
-                  label: optionLabel(i),
-                }))}
+                options={switchOptions('leaf', partition.fabric.nos, rack.leafModelId)}
                 onChange={(v) => patchRack(partition.id, rack.id, { leafModelId: v })}
               />
             </div>

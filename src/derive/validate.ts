@@ -10,7 +10,9 @@ import {
   drivesForServer,
   driveFitsServer,
   nicFitsServer,
+  nosLabel,
   portCount,
+  runsNos,
   uplinkPortSpeed,
   type DimmType,
   type SwitchRole,
@@ -18,6 +20,7 @@ import {
 import { configBuckets, positionListLabel } from '../model/nodeConfig'
 import {
   mgmtDeviceCount,
+  type Nos,
   type NodeConfig,
   type Partition,
   type Plan,
@@ -34,7 +37,12 @@ import {
   spineBandwidth,
 } from './bandwidth'
 import { deriveBom, mgmtUplinkSpeed, rackBmcPorts, spinePortsPerSpine } from './bom'
-import { controlPlaneLeafCount, controlPlaneSwitchPorts, inCentralRack } from './controlPlane'
+import {
+  controlPlaneHost,
+  controlPlaneLeafCount,
+  controlPlaneSwitchPorts,
+  inCentralRack,
+} from './controlPlane'
 import { validateIpPlan } from './ip/validateIp'
 import { deriveRackLayout, formatPower } from './rackLayout'
 import { orv3Infrastructure } from './orv3'
@@ -106,12 +114,15 @@ export function countIssues(issues: Issue[]): {
   return { errors, warnings }
 }
 
+/** A switch model must fit its role and run its network's NOS. The NOS is
+ *  set per network, so changing it can strand models picked before. */
 function checkSwitchRole(
   issues: Issue[],
   scope: Scope,
   modelId: string,
   role: SwitchRole,
   label: string,
+  nos: Nos,
 ): void {
   const item = catalog[modelId]
   if (!item) {
@@ -124,6 +135,16 @@ function checkSwitchRole(
       scope,
       'error',
       `${label}: ${itemLabel(modelId)} is not on the metal-stack compatibility list for the ${role} role.`,
+    )
+  }
+  if (!runsNos(modelId, nos)) {
+    const network = role.startsWith('mgmt-') ? 'management' : 'production'
+    report(
+      issues,
+      scope,
+      'error',
+      `${label}: ${itemLabel(modelId)} does not run ${nosLabel(nos)}, the ${network} network OS. ` +
+        'Pick a model that runs it, or change the network OS.',
     )
   }
 }
@@ -156,7 +177,7 @@ function validateRack(issues: Issue[], partition: Partition, rack: Rack): void {
   }
   // Leaf model and count are edited in the rack's Advanced section.
   const inAdvanced: Scope = { ...scope, target: { ...scope.target, field: 'advanced' } }
-  checkSwitchRole(issues, inAdvanced, rack.leafModelId, 'leaf', 'Leaf switch')
+  checkSwitchRole(issues, inAdvanced, rack.leafModelId, 'leaf', 'Leaf switch', partition.fabric.nos)
 
   const nodes = rack.servers.reduce((n, g) => n + g.count, 0)
   if (nodes > 0 && rack.leafCount === 0) {
@@ -529,12 +550,21 @@ function validatePartition(issues: Issue[], plan: Plan, partition: Partition): v
   // Hardware models are picked in the central rack's Advanced section.
   const inAdvanced: Scope = { ...scope, target: { ...scope.target, field: 'advanced' } }
 
-  checkSwitchRole(issues, inAdvanced, fabric.spineModelId, 'spine', 'Spine switch')
-  checkSwitchRole(issues, scope, fabric.exitModelId, 'exit', 'Exit switch')
-  checkSwitchRole(issues, inAdvanced, fabric.mgmt.spineModelId, 'mgmt-spine', 'Mgmt spine')
-  checkSwitchRole(issues, inAdvanced, fabric.mgmt.leafModelId, 'mgmt-leaf', 'Mgmt leaf')
+  const { nos } = fabric
+  const mgmtNos = fabric.mgmt.nos
+  checkSwitchRole(issues, inAdvanced, fabric.spineModelId, 'spine', 'Spine switch', nos)
+  checkSwitchRole(issues, scope, fabric.exitModelId, 'exit', 'Exit switch', nos)
+  checkSwitchRole(issues, inAdvanced, fabric.mgmt.spineModelId, 'mgmt-spine', 'Mgmt spine', mgmtNos)
+  checkSwitchRole(issues, inAdvanced, fabric.mgmt.leafModelId, 'mgmt-leaf', 'Mgmt leaf', mgmtNos)
   if (fabric.storageLeafCount > 0) {
-    checkSwitchRole(issues, inAdvanced, fabric.storageLeafModelId, 'storage-leaf', 'Storage leaf')
+    checkSwitchRole(
+      issues,
+      inAdvanced,
+      fabric.storageLeafModelId,
+      'storage-leaf',
+      'Storage leaf',
+      nos,
+    )
   }
   const mgmtServer = catalog[fabric.mgmt.serverModelId]
   if (!mgmtServer?.serverUsages?.includes('management')) {
@@ -555,7 +585,7 @@ function validatePartition(issues: Issue[], plan: Plan, partition: Partition): v
   }
 
   if (fabric.fabricType === 'leaf-spine-superspine') {
-    checkSwitchRole(issues, inAdvanced, fabric.superspineModelId, 'superspine', 'Superspine')
+    checkSwitchRole(issues, inAdvanced, fabric.superspineModelId, 'superspine', 'Superspine', nos)
     if (fabric.superspineCount === 0) {
       report(
         issues,
@@ -688,19 +718,32 @@ const AVAILABILITY_NOTE: Record<'eol' | 'withdrawn', string> = {
   withdrawn: 'has been withdrawn by the vendor',
 }
 
-function checkAvailability(issues: Issue[], plan: Plan): void {
-  const seen = new Set<string>()
-  for (const line of deriveBom(plan)) {
-    const id = line.catalogId.split('#')[0]
-    const availability = catalog[id]?.availability
-    if (!availability || availability === 'current' || seen.has(id)) continue
-    seen.add(id)
-    report(
-      issues,
-      { where: 'Plan', target: {} },
-      'warning',
-      `${itemLabel(id)} ${AVAILABILITY_NOTE[availability]}, so it may no longer be orderable.`,
-    )
+/** Warnings about what the plan orders, once per catalog item however many
+ *  lines order it: hardware the vendor no longer sells, and switches the
+ *  metal-stack hardware list does not name (no `status` in the catalog:
+ *  offered, but metal-core has not been verified on them). */
+function checkOrderedItems(issues: Issue[], plan: Plan): void {
+  const scope = { where: 'Plan', target: {} }
+  const ids = new Set(deriveBom(plan).map((line) => line.catalogId.split('#')[0]))
+  for (const id of ids) {
+    const item = catalog[id]
+    const availability = item?.availability
+    if (availability && availability !== 'current') {
+      report(
+        issues,
+        scope,
+        'warning',
+        `${itemLabel(id)} ${AVAILABILITY_NOTE[availability]}, so it may no longer be orderable.`,
+      )
+    }
+    if (item?.category === 'switch' && !item.status) {
+      report(
+        issues,
+        scope,
+        'warning',
+        `${itemLabel(id)} is not on the metal-stack hardware list, so metal-stack has not verified it.`,
+      )
+    }
   }
 }
 
@@ -729,6 +772,11 @@ function validateControlPlane(issues: Issue[], plan: Plan): void {
       `Only ${cp.nodeCount} control plane node(s): etcd needs three for quorum, ` +
         'so the cluster cannot survive the loss of one.',
     )
+  }
+  // A rack of its own has leaves of the host partition's production fabric.
+  const host = controlPlaneHost(plan)
+  if (host && cp.placement === 'own-rack') {
+    checkSwitchRole(issues, scope, cp.rack.leafModelId, 'leaf', 'Leaf switch', host.fabric.nos)
   }
 }
 
@@ -788,7 +836,7 @@ export function validatePlan(plan: Plan): Issue[] {
     }
   }
 
-  checkAvailability(issues, plan)
+  checkOrderedItems(issues, plan)
   issues.push(...validateIpPlan(plan))
   return issues
 }

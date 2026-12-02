@@ -3,7 +3,9 @@
 // code in src/derive/ must never hard-code them.
 //
 // Compatibility (`status`, `switchRoles`, `serverUsages`) follows the official
-// metal-stack list:
+// metal-stack list. A switch that list does not name carries no `status`:
+// it is offered, but validation warns that metal-stack has not verified it.
+// The list:
 // https://docs.metal-stack.io/ -> Operators -> Hardware Support
 // (docs repo: docs/src/operators/hardware.md). Management servers, routers
 // and mgmt/OOB gear are not provisioned by metal-stack itself, so the list
@@ -192,6 +194,11 @@ export interface CatalogItem {
   /** Platform tier a switch is licensed as. The license itself depends on
    *  the partition's chosen NOS — see `nosLicenseId`. */
   licenseClass?: LicenseClass
+  /** Network OS distributions a switch runs. Each is tied to switching
+   *  silicon (Broadcom's and Edgecore's SONiC need a Broadcom ASIC, AsterNOS
+   *  ships on Asterfusion hardware, NVIDIA's SONiC needs Spectrum), so a
+   *  network can only use the switches that run its `nos`. */
+  nosSupport?: Nos[]
   /** Usages a server model fits. */
   serverUsages?: ServerUsage[]
   /** Max GPUs a single server node of this model accepts; absent = none. */
@@ -224,6 +231,7 @@ export const catalog: Record<string, CatalogItem> = {
     status: 'stable',
     switchRoles: ['leaf', 'spine', 'superspine', 'exit', 'storage-leaf'],
     licenseClass: '100g',
+    nosSupport: ['broadcom-sonic', 'edgecore-sonic'],
   },
   'switch-as7712': {
     id: 'switch-as7712',
@@ -240,6 +248,7 @@ export const catalog: Record<string, CatalogItem> = {
     availability: 'eol',
     switchRoles: ['leaf', 'spine', 'superspine', 'exit', 'storage-leaf'],
     licenseClass: '100g',
+    nosSupport: ['broadcom-sonic', 'edgecore-sonic'],
   },
   'switch-as4630': {
     id: 'switch-as4630',
@@ -258,6 +267,7 @@ export const catalog: Record<string, CatalogItem> = {
     status: 'stable',
     switchRoles: ['mgmt-spine', 'mgmt-leaf'],
     licenseClass: '25g',
+    nosSupport: ['broadcom-sonic', 'edgecore-sonic'],
   },
   'switch-as4625': {
     id: 'switch-as4625',
@@ -275,6 +285,55 @@ export const catalog: Record<string, CatalogItem> = {
     status: 'stable',
     switchRoles: ['mgmt-spine', 'mgmt-leaf'],
     licenseClass: '25g',
+    nosSupport: ['broadcom-sonic', 'edgecore-sonic'],
+  },
+
+  // --- Switches not on the official metal-stack list ---
+  // No `status`: the list does not name them, so validation warns. Roles
+  // are what their ports allow, not what metal-stack has verified.
+  //
+  // Asterfusion CX-N datasheets (2022 CX532P-N sheet, 2026 CX-N series
+  // v4.1): Marvell (formerly Innovium) Teralynx ASIC, 1U, AsterNOS
+  // preloaded, 2× 10G SFP+ beside the 32 QSFP28 ports. Not the CX532P-N-V2,
+  // which is a different ASIC. Power: the 2022 sheet's 330 W AC maximum;
+  // the 2026 sheet states 710 W maximum.
+  'switch-cx532p': {
+    id: 'switch-cx532p',
+    category: 'switch',
+    vendor: 'Asterfusion',
+    model: 'CX532P-N',
+    partNumber: 'CX532P-N',
+    description: '32× 100G QSFP28, 2× 10G SFP+',
+    heightUnits: 1,
+    powerWatts: 330,
+    ports: [
+      { speed: '100G', count: 32 },
+      { speed: '10G', count: 2 },
+    ],
+    switchRoles: ['leaf', 'spine', 'superspine', 'exit', 'storage-leaf'],
+    licenseClass: '100g',
+    nosSupport: ['asterfusion-asternos'],
+  },
+  // NVIDIA Spectrum-2 SN3000 hardware manual: the SN3700C is the 100G
+  // model, 32× QSFP28, 1U, 242 W. NVIDIA's ordering table lists its OPNs
+  // as end of life; the ordering code also encodes airflow and the
+  // preinstalled OS (ONIE for SONiC), so `partNumber` stays the model, as
+  // for the Edgecore switches. Chosen over the 200G SN3700 (32× QSFP56),
+  // whose speed this 100G fabric would not use.
+  'switch-sn3700c': {
+    id: 'switch-sn3700c',
+    category: 'switch',
+    vendor: 'NVIDIA',
+    model: 'SN3700C',
+    partNumber: 'SN3700C',
+    description: '32× 100G QSFP28',
+    heightUnits: 1,
+    powerWatts: 242,
+    ports: [{ speed: '100G', count: 32 }],
+    availability: 'eol',
+    switchRoles: ['leaf', 'spine', 'superspine', 'exit', 'storage-leaf'],
+    licenseClass: '100g',
+    nosSupport: ['nvidia-sonic'],
   },
 
   // --- Servers (official metal-stack compatibility list) ---
@@ -1291,21 +1350,24 @@ export const catalog: Record<string, CatalogItem> = {
   },
 }
 
-/** The NOS choices a partition can make.
+/** The NOS choices a network can make.
  *
- *  Neither option is free of caveats, and the planner shows both sides at
+ *  None of the options is free of caveats, and the planner shows them at
  *  the point of choice rather than after the fact: Edgecore's distribution
  *  is the one the official metal-stack hardware list verifies, but it is
  *  end-of-life at the vendor; Broadcom's is current and qualified by
- *  Edgecore on this hardware, but does not appear in that list. */
+ *  Edgecore on this hardware, but does not appear in that list. AsterNOS
+ *  and NVIDIA's SONiC each run only on their vendor's switches, and neither
+ *  is on the list. Their support licenses have no verified part numbers
+ *  yet, so they order none. */
 export interface NosOption {
   id: Nos
   vendor: string
   name: string
   /** Whether the official metal-stack hardware list names this NOS. */
   verified: boolean
-  /** Support license per platform tier. */
-  licenses: Record<LicenseClass, string>
+  /** Support license per platform tier; a tier without one orders none. */
+  licenses: Partial<Record<LicenseClass, string>>
 }
 
 export const nosOptions: NosOption[] = [
@@ -1323,6 +1385,20 @@ export const nosOptions: NosOption[] = [
     verified: true,
     licenses: { '100g': 'lic-sonic-100g', '25g': 'lic-sonic-25g' },
   },
+  {
+    id: 'asterfusion-asternos',
+    vendor: 'Asterfusion',
+    name: 'AsterNOS',
+    verified: false,
+    licenses: {},
+  },
+  {
+    id: 'nvidia-sonic',
+    vendor: 'NVIDIA',
+    name: 'SONiC',
+    verified: false,
+    licenses: {},
+  },
 ]
 
 export function nosOption(nos: Nos): NosOption {
@@ -1330,10 +1406,25 @@ export function nosOption(nos: Nos): NosOption {
 }
 
 /** Support license a switch needs under a given NOS, or undefined when the
- *  model carries no license class (routers, servers). */
+ *  model carries no license class (routers, servers), does not run that
+ *  NOS (validation reports it) or the NOS has no license for its tier. */
 export function nosLicenseId(nos: Nos, modelId: string): string | undefined {
   const licenseClass = catalog[modelId]?.licenseClass
-  return licenseClass && nosOption(nos).licenses[licenseClass]
+  if (!licenseClass || !runsNos(modelId, nos)) return undefined
+  return nosOption(nos).licenses[licenseClass]
+}
+
+/** Whether a switch model runs a NOS. */
+export function runsNos(modelId: string, nos: Nos): boolean {
+  return catalog[modelId]?.nosSupport?.includes(nos) ?? false
+}
+
+/** NOS options some switch for one of these roles runs, so a network is
+ *  never offered a NOS it has no hardware for. */
+export function nosOptionsForRoles(roles: SwitchRole[]): NosOption[] {
+  return nosOptions.filter((option) =>
+    roles.some((role) => switchesForRole(role, option.id).length > 0),
+  )
 }
 
 /** "Broadcom Enterprise SONiC" — how the NOS is named in the UI and BOM. */
@@ -1376,9 +1467,10 @@ function byAvailability(a: CatalogItem, b: CatalogItem): number {
   return rankOf(a) - rankOf(b)
 }
 
-export function switchesForRole(role: SwitchRole): CatalogItem[] {
+/** Switch models for a role, narrowed to those running `nos` when given. */
+export function switchesForRole(role: SwitchRole, nos?: Nos): CatalogItem[] {
   return Object.values(catalog)
-    .filter((i) => i.switchRoles?.includes(role))
+    .filter((i) => i.switchRoles?.includes(role) && (!nos || i.nosSupport?.includes(nos)))
     .sort(byAvailability)
 }
 

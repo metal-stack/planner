@@ -1,5 +1,6 @@
-import type { CatalogItem, NosOption } from '../../model/catalog'
-import { catalog, cpuLabel, itemLabel, nosLabel } from '../../model/catalog'
+import type { CatalogItem, NosOption, SwitchRole } from '../../model/catalog'
+import { catalog, cpuLabel, itemLabel, nosLabel, switchesForRole } from '../../model/catalog'
+import type { Nos } from '../../model/plan'
 import type { SelectOption, SelectOptionGroup } from './fields'
 
 export function optionLabel(item: CatalogItem): string {
@@ -7,6 +8,7 @@ export function optionLabel(item: CatalogItem): string {
     item.status === 'alpha' ? 'alpha' : '',
     item.availability === 'eol' ? 'end of life' : '',
     item.availability === 'withdrawn' ? 'withdrawn' : '',
+    item.category === 'switch' && !item.status ? 'not on the metal-stack list' : '',
   ].filter(Boolean)
   if (item.category === 'cpu') return cpuLabel(item, ...notes)
   const label =
@@ -49,12 +51,29 @@ export function serverOptions(
   return options
 }
 
+/** Switch models for a role that run the network's NOS. A current model
+ *  that does not (the NOS changed after it was picked) stays selectable as
+ *  itself, marked, so the select still shows what the plan holds;
+ *  validation reports it. */
+export function switchOptions(role: SwitchRole, nos: Nos, currentId: string): SelectOption[] {
+  const items = switchesForRole(role, nos)
+  const options = items.map((item) => ({ value: item.id, label: optionLabel(item) }))
+  if (!items.some((item) => item.id === currentId)) {
+    options.push({
+      value: currentId,
+      label: `${itemLabel(currentId)} (does not run ${nosLabel(nos)})`,
+    })
+  }
+  return options
+}
+
 /** How a NOS is named in the dropdown, with the caveat that matters at the
  *  moment of choosing: Edgecore's distribution is verified by metal-stack
- *  but end-of-life; Broadcom's is current but not in that list. */
+ *  but end-of-life; the others are not in that list. */
 export function nosOptionLabel(option: NosOption): string {
+  const license = option.licenses['100g']
   const note = option.verified
-    ? catalog[option.licenses['100g']]?.availability === 'eol'
+    ? license && catalog[license]?.availability === 'eol'
       ? 'end of life'
       : ''
     : 'not on the metal-stack list'

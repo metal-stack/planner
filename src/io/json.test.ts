@@ -181,6 +181,26 @@ describe('plans without an IP plan', () => {
     expect(imported.partitions[0].fabric.nos).toBe('broadcom-sonic')
   })
 
+  it('gives files from before the mgmt NOS the partition NOS for the mgmt switches', () => {
+    const plan = createEmptyPlan()
+    plan.partitions[0].fabric.nos = 'edgecore-sonic'
+    const raw = JSON.parse(exportPlanJson(plan)) as {
+      partitions: { fabric: { mgmt: Record<string, unknown> } }[]
+    }
+    delete raw.partitions[0].fabric.mgmt.nos
+    const imported = importPlanJson(JSON.stringify(raw))
+    expect(imported.partitions[0].fabric.mgmt.nos).toBe('edgecore-sonic')
+  })
+
+  it('keeps a mgmt NOS that differs from the partition NOS', () => {
+    const plan = createEmptyPlan()
+    plan.partitions[0].fabric.nos = 'asterfusion-asternos'
+    plan.partitions[0].fabric.mgmt.nos = 'edgecore-sonic'
+    const imported = importPlanJson(exportPlanJson(plan))
+    expect(imported.partitions[0].fabric.nos).toBe('asterfusion-asternos')
+    expect(imported.partitions[0].fabric.mgmt.nos).toBe('edgecore-sonic')
+  })
+
   it('imports files written before GPUs, leaving groups without one', () => {
     const raw = JSON.parse(exportPlanJson(createEmptyPlan())) as {
       partitions: { racks: { servers: Record<string, unknown>[] }[] }[]

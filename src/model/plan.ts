@@ -21,10 +21,17 @@ export type FabricType = z.infer<typeof FabricTypeSchema>
 export const MgmtLayerSchema = z.enum(['l2', 'l3'])
 export type MgmtLayer = z.infer<typeof MgmtLayerSchema>
 
-/** Network OS of a partition's switches; picks the NOS support license
- *  every switch gets in the BOM. Broadcom's distribution is the default:
- *  Edgecore's own is end-of-life at the vendor. */
-export const NosSchema = z.enum(['broadcom-sonic', 'edgecore-sonic'])
+/** Network OS of a network's switches; picks the NOS support license every
+ *  switch gets in the BOM, and which switch models can be chosen (each
+ *  distribution runs only on some hardware, see catalog `nosSupport`).
+ *  Broadcom's distribution is the default: Edgecore's own is end-of-life at
+ *  the vendor. */
+export const NosSchema = z.enum([
+  'broadcom-sonic',
+  'edgecore-sonic',
+  'asterfusion-asternos',
+  'nvidia-sonic',
+])
 export type Nos = z.infer<typeof NosSchema>
 
 /** GPUs fitted to every node of a group. Absent means none; the server
@@ -132,6 +139,11 @@ export const MgmtNetworkSchema = z.object({
   leafModelId: z.string().default('switch-as4630'),
   leafPerRack: z.number().int().min(0).default(1),
   serverModelId: z.string().default('server-mgmt-121h'),
+  /** Network OS of the mgmt spines and leaves, chosen apart from the
+   *  production fabric's: the management switches may run a distribution
+   *  the production switches cannot. Files from before this field existed
+   *  get the partition's `nos` (model/migrate.ts), not this default. */
+  nos: NosSchema.default('broadcom-sonic'),
 })
 export type MgmtNetwork = z.infer<typeof MgmtNetworkSchema>
 
@@ -162,6 +174,7 @@ export const FabricConfigSchema = z.object({
     leafModelId: 'switch-as4630',
     leafPerRack: 1,
     serverModelId: 'server-mgmt-121h',
+    nos: 'broadcom-sonic',
   }),
   /** 100G links from every leaf to every spine (uplink bundle size). Every
    *  switch's single management interface connects to the management
@@ -169,7 +182,9 @@ export const FabricConfigSchema = z.object({
   leafSpineLinks: z.number().int().min(1).default(1),
   /** Require leaf → spine bandwidth to match the attached machines (1:1). */
   nonBlocking: z.boolean().default(false),
-  /** Network OS of this partition's switches (drives the license lines). */
+  /** Network OS of this partition's production switches (leaves, spines,
+   *  superspines, exits, storage leaves); the management network has its
+   *  own, `mgmt.nos`. Drives the license lines and the offered models. */
   nos: NosSchema.default('broadcom-sonic'),
 })
 export type FabricConfig = z.infer<typeof FabricConfigSchema>

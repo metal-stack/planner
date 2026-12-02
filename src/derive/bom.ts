@@ -56,8 +56,10 @@ export { chassisCount } from './servers'
 // - Internet routers: `routerCount` per partition in the central rack, each
 //   linked twice (2x dual-port 100G NIC) to every exit switch — MTP trunk +
 //   2x 100G-SR4 per link — plus one OOB copper port each.
-// - Licenses: one NOS support license per switch, chosen by the partition's
-//   `nos` and the switch's `licenseClass` (catalog `nosLicenseId`).
+// - Licenses: one NOS support license per switch, chosen by its network's
+//   NOS (`fabric.nos` for production, `fabric.mgmt.nos` for the mgmt
+//   spines and leaves) and the switch's `licenseClass` (catalog
+//   `nosLicenseId`). A NOS without a license for the tier orders none.
 // - Mounting: height-based adapter estimates per 19-inch chassis/device in
 //   an ORv3 rack. Adapters inherit the mounted device's network and location.
 // - ORv3 infrastructure: one frame with bus bar per physical rack, populated
@@ -525,7 +527,7 @@ function addControlPlane(
     )
     addSwitch(
       mgmt,
-      fabric.nos,
+      fabric.mgmt.nos,
       fabric.mgmt.leafModelId,
       fabric.mgmt.leafPerRack,
       `${fabric.mgmt.leafPerRack} mgmt leaves`,
@@ -607,7 +609,7 @@ function addPartition(
   const redundancy = fabric.mgmt.redundant ? 'redundant' : 'non-redundant'
   addSwitch(
     mgmtCentral,
-    fabric.nos,
+    fabric.mgmt.nos,
     fabric.mgmt.spineModelId,
     mgmtCount,
     `${mgmtCount} mgmt spines (${redundancy})`,
@@ -632,7 +634,7 @@ function addPartition(
     )
     addSwitch(
       bom.on('management').at(rack.name, rack.widthInches),
-      fabric.nos,
+      fabric.mgmt.nos,
       fabric.mgmt.leafModelId,
       fabric.mgmt.leafPerRack,
       `${fabric.mgmt.leafPerRack} mgmt leaves`,

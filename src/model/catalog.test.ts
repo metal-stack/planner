@@ -13,6 +13,7 @@ import {
   nosLabel,
   nosLicenseId,
   nosOptions,
+  nosOptionsForRoles,
   portCount,
   serversForUsage,
   switchesForRole,
@@ -62,11 +63,27 @@ describe('catalog integrity', () => {
     }
   })
 
-  it('licenses every switch under every NOS', () => {
+  it('licenses every switch under every NOS it runs that sells licenses', () => {
     const switches = entries.filter(([, i]) => i.category === 'switch')
-    for (const [id] of switches) {
+    for (const [id, item] of switches) {
       for (const option of nosOptions) {
-        expect(nosLicenseId(option.id, id), `${id} under ${option.id}`).toBeDefined()
+        const sold = Object.keys(option.licenses).length > 0
+        const expected = sold && item.nosSupport!.includes(option.id)
+        expect(nosLicenseId(option.id, id) !== undefined, `${id} under ${option.id}`).toBe(expected)
+      }
+    }
+  })
+
+  it('runs every NOS on some switch, and every switch under some NOS', () => {
+    for (const option of nosOptions) {
+      const runs = entries.some(([, i]) => i.nosSupport?.includes(option.id))
+      expect(runs, `${option.id} runs on no switch`).toBe(true)
+    }
+    for (const [id, item] of entries) {
+      if (item.category === 'switch') {
+        expect(item.nosSupport?.length, `${id}.nosSupport`).toBeGreaterThan(0)
+      } else {
+        expect(item.nosSupport, `${id}.nosSupport`).toBeUndefined()
       }
     }
   })
@@ -295,6 +312,7 @@ describe('reachability', () => {
         nosOptions.flatMap((option) => {
           const plan = exhaustivePlan(mgmt)
           plan.partitions[0].fabric.nos = option.id
+          plan.partitions[0].fabric.mgmt.nos = option.id
           return deriveBom(plan)
         }),
       )
@@ -438,6 +456,29 @@ describe('helpers', () => {
     expect(nosLicenseId('edgecore-sonic', 'switch-as4630')).toBe('lic-sonic-25g')
     // Not a switch: no license.
     expect(nosLicenseId('broadcom-sonic', 'server-mgmt')).toBeUndefined()
+  })
+
+  it('offers each role only the switches that run the NOS', () => {
+    expect(switchesForRole('leaf', 'asterfusion-asternos').map((i) => i.id)).toEqual([
+      'switch-cx532p',
+    ])
+    expect(switchesForRole('spine', 'nvidia-sonic').map((i) => i.id)).toEqual(['switch-sn3700c'])
+    expect(switchesForRole('spine', 'broadcom-sonic').map((i) => i.id)).not.toContain(
+      'switch-cx532p',
+    )
+    expect(switchesForRole('mgmt-leaf', 'asterfusion-asternos')).toEqual([])
+    // Without a NOS every model for the role is offered.
+    expect(switchesForRole('spine').map((i) => i.id)).toContain('switch-sn3700c')
+  })
+
+  it('offers the mgmt network only the NOS options its switches run', () => {
+    expect(nosOptionsForRoles(['mgmt-spine', 'mgmt-leaf']).map((o) => o.id)).toEqual([
+      'broadcom-sonic',
+      'edgecore-sonic',
+    ])
+    expect(nosOptionsForRoles(['leaf', 'spine']).map((o) => o.id)).toEqual(
+      nosOptions.map((o) => o.id),
+    )
   })
 
   it('names the NOS by vendor and product', () => {
