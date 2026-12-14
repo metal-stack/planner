@@ -26,11 +26,15 @@ import {
   LayoutTemplate,
   ListChecks,
   MemoryStick,
+  MousePointer2,
   Network,
   Package,
+  Pause,
+  Play,
   PencilRuler,
   Plus,
   Redo2,
+  Repeat,
   RefreshCw,
   RotateCcw,
   Router,
@@ -87,6 +91,10 @@ export const ACTION_ICON = {
   random: Dices,
   fit: Scan,
   fill: RefreshCw,
+  play: Play,
+  pause: Pause,
+  loop: Repeat,
+  pointer: MousePointer2,
 } satisfies Record<string, LucideIcon>
 
 export const SECTION_ICON = {

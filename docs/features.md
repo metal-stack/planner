@@ -125,6 +125,23 @@ the address plan exports as CSV.
 Every change is undoable. **Export JSON** saves a plan file and **Import JSON** loads one; plan
 files carry a format version, so files written by an older planner are migrated on import.
 
+## Demo mode
+
+**Demo** in the header plays a guided build of the Production template, about 85 seconds long:
+an animated cursor names the plan, sets up the management network, adds two rack groups with
+their workers and storage servers and switches the control plane to on-prem nodes, with a
+caption explaining each concept. It then tours the topology, the rack elevations, the IP plan
+and the BOM.
+
+- Your plan is put aside while the demo runs and comes back when it ends, unless you choose
+  **Keep this plan**, which takes over the demo's result as one undoable edit. Nothing the demo
+  does is stored or enters the undo history.
+- Pause and resume with the button or Space, restart, play at 2×, or stop with Esc. A click
+  anywhere on the page pauses the demo; the plan cannot be edited under a running demo.
+- **Loop** starts over after the end. For an unattended event screen, open the planner with
+  `?demo` (for example `https://planner.metal-stack.io/?demo`): the demo starts at once and
+  loops.
+
 ## Screenshots
 
 The screenshots show the **Production** template; the IP plan uses _Three partitions_ with the

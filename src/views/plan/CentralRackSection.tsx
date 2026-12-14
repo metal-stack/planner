@@ -190,6 +190,7 @@ export default function CentralRackSection({
         />
         <SelectField
           label="Redundancy"
+          demo="mgmt-redundancy"
           info={{
             text: 'Redundant means two management spines and two management servers, each management leaf uplinked to both spines. Single halves all of that.',
           }}

@@ -90,7 +90,7 @@ export default function PlanView() {
             </button>
           </div>
           <div className="flex flex-wrap items-end gap-4">
-            <label className="block text-sm">
+            <label className="block text-sm" data-demo="plan-name">
               <span className="mb-1 block font-medium">Plan name</span>
               <input
                 type="text"
@@ -105,7 +105,7 @@ export default function PlanView() {
         {plan.partitions.map((partition) => (
           <section key={partition.id} className="space-y-4">
             <div className="flex flex-wrap items-end gap-3 border-b border-gray-200 pb-2">
-              <label className="block text-sm">
+              <label className="block text-sm" data-demo={`partition-name-${partition.id}`}>
                 <span className="mb-1 block font-medium">
                   <Icon
                     icon={SECTION_ICON.partition}
@@ -158,6 +158,7 @@ export default function PlanView() {
               </button>
               <button
                 onClick={() => addRack(partition.id, 'rack-group')}
+                data-demo={`add-rack-group-${partition.id}`}
                 title="Three physical racks sharing the middle rack's leaf pair and mgmt leaf"
                 className="btn-secondary"
               >
@@ -182,7 +183,10 @@ export default function PlanView() {
         <ExternalNetworksSection plan={plan} />
       </div>
 
-      <aside className="w-full shrink-0 xl:sticky xl:top-6 xl:max-h-[calc(100vh-6rem)] xl:w-80 xl:overflow-y-auto">
+      <aside
+        data-demo="side-panel"
+        className="w-full shrink-0 xl:sticky xl:top-6 xl:max-h-[calc(100vh-6rem)] xl:w-80 xl:overflow-y-auto"
+      >
         <SidePanel plan={plan} issues={issues} />
       </aside>
     </div>
