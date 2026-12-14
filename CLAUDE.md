@@ -9,13 +9,13 @@ A client-only single-page app (React + Vite + TypeScript) to plan a [metal-stack
 ## Commands
 
 - `npm run dev` — Vite dev server at http://localhost:5173
-- `npm run build` — `tsc --noEmit && vite build`
+- `npm run build` — type-check with TypeScript 7 (`tsc --noEmit`), then `vite build`
 - `npm run test` — `vitest run`; single test file: `npx vitest run src/derive/bom.test.ts`
 - `npm run test:watch` — vitest watch mode
 - `npm run preview` — serve the production build
 - `npm run lint` — ESLint (flat config in `eslint.config.js`); `npm run format` / `npm run format:check` — Prettier (`.prettierrc`: single quotes, no semicolons, 100 columns). CI (`.github/workflows/ci.yml`) runs lint, format check, the notices check, build and tests.
 - `npm run notices` — regenerate `THIRD-PARTY-NOTICES.md` from the production dependencies; run it after adding, removing or upgrading any runtime dependency (`npm run notices:check` is the CI step).
-- TypeScript: `typescript` is aliased to `@typescript/typescript6` (the TS 6 API that typescript-eslint needs) and `@typescript/native` to TypeScript 7, which provides the `tsc` binary used by `npm run build`. Keep both aliases until typescript-eslint supports TS 7.
+- TypeScript: `typescript` is aliased to `@typescript/typescript6` (the TS 6 API that typescript-eslint needs) and `typescript-native` to TypeScript 7, whose `tsc` `npm run build` calls by path (both packages ship a `tsc` binary, and which one `node_modules/.bin` links depends on install order). Don't name the alias `@typescript/native`: typescript-eslint declares an optional peer under that name that only TS 7.1 nightlies satisfy, and npm 10 (CI's Node 22) then rejects the lockfile in `npm ci`. Keep both aliases until typescript-eslint supports a released TS 7.
 
 ## Architecture
 
