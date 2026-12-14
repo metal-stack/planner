@@ -62,6 +62,7 @@ export default function ControlPlaneSection({ plan, issues }: { plan: Plan; issu
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <SelectField
           label="Hosting"
+          demo="cp-hosting"
           info={{
             text: 'Managed Kubernetes (KaaS) puts the control plane on someone else’s cluster: nothing to rack, nothing to order, and it keeps the control plane out of the partition it controls. On-prem means this plan buys the nodes it runs on.',
             href: DOCS.deploymentGuide,
@@ -111,6 +112,7 @@ export default function ControlPlaneSection({ plan, issues }: { plan: Plan; issu
             />
             <NumberField
               label="Nodes"
+              demo="cp-nodes"
               info={{
                 text: 'Nodes of the Kubernetes cluster. Three is the smallest cluster that keeps etcd quorum when one node is lost.',
               }}

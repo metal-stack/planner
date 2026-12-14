@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { countIssues, validatePlan } from './derive/validate'
 import { useHistory, usePlanStore, type View } from './store/planStore'
+import { startDemo } from './demo/player'
 import BomView from './views/BomView'
+import DemoOverlay from './views/DemoOverlay'
 import IpView from './views/IpView'
 import PlanView from './views/PlanView'
 import RackLayoutView from './views/RackLayoutView'
@@ -36,6 +38,16 @@ export default function App() {
       ips: countIssues(issues.filter((i) => i.target.section === 'ips')).errors,
     } as Partial<Record<View, number>>
   }, [plan])
+
+  // ?demo starts the demo in a loop on load: an event screen only needs
+  // the link. The parameter is dropped so a reload does not restart it.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('demo')) return
+    url.searchParams.delete('demo')
+    window.history.replaceState(null, '', url)
+    startDemo({ loop: true })
+  }, [])
 
   // Global undo/redo shortcuts. Inputs are controlled by the store, so the
   // store history is the single source of truth and the browser's own text
@@ -79,6 +91,7 @@ export default function App() {
               <button
                 key={view}
                 onClick={() => setActiveView(view)}
+                data-demo={`tab-${view}`}
                 className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
                   activeView === view
                     ? 'bg-ink text-white'
@@ -99,6 +112,16 @@ export default function App() {
             ))}
           </nav>
           <div className="ml-auto flex shrink-0 gap-1">
+            <button
+              type="button"
+              onClick={() => startDemo({ loop: false })}
+              title="Play a demo: an empty plan built into the Production template, then a tour of the views. Your own plan is put back afterwards."
+              aria-label="Play demo"
+              className="btn-accent mr-2"
+            >
+              <Icon icon={ACTION_ICON.play} />
+              <span className="hidden lg:inline">Demo</span>
+            </button>
             <button
               type="button"
               onClick={() => undo()}
@@ -132,6 +155,7 @@ export default function App() {
         {activeView === 'bom' && <BomView />}
       </main>
       <Toaster />
+      <DemoOverlay />
     </div>
   )
 }

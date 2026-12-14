@@ -22,7 +22,7 @@ import {
 
 export type View = 'plan' | 'topology' | 'racks' | 'ips' | 'bom'
 
-interface PlannerState {
+export interface PlannerState {
   plan: Plan
   activeView: View
   setActiveView: (view: View) => void

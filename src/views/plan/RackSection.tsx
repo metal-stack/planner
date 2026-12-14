@@ -242,6 +242,7 @@ function ServerGroupRow({
     // Storage groups carry the racks view's storage color (sky), workers
     // the brand tint.
     <div
+      data-group={group.id}
       className={`mt-3 rounded-md border p-3 ${
         group.role === 'storage' ? 'border-sky-300 bg-sky-100' : 'border-brand-soft bg-brand-tint'
       }`}
@@ -249,6 +250,7 @@ function ServerGroupRow({
       <div className="grid grid-cols-2 items-end gap-3 md:grid-cols-6">
         <SelectField
           label="Role"
+          demo="role"
           value={group.role}
           options={[
             { value: 'worker', label: 'Worker' },
@@ -287,6 +289,7 @@ function ServerGroupRow({
         />
         <NumberField
           label="Nodes"
+          demo="nodes"
           value={group.count}
           step={nodesPer}
           onChange={(n) => patch({ count: n })}
@@ -681,7 +684,11 @@ export default function RackSection({
       {rack.servers.map((group) => (
         <ServerGroupRow key={group.id} partition={partition} rack={rack} group={group} />
       ))}
-      <button onClick={() => addServerGroup(partition.id, rack.id)} className="btn-secondary mt-3">
+      <button
+        onClick={() => addServerGroup(partition.id, rack.id)}
+        data-demo="add-server-group"
+        className="btn-secondary mt-3"
+      >
         <Icon icon={ACTION_ICON.add} />
         Add server group
       </button>

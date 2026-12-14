@@ -37,9 +37,11 @@ export function SelectField(props: {
   options: (SelectOption | SelectOptionGroup)[]
   onChange: (value: string) => void
   info?: Info
+  /** Target name for the demo mode's script (`data-demo`). */
+  demo?: string
 }) {
   return (
-    <label className="block text-sm">
+    <label className="block text-sm" data-demo={props.demo}>
       <FieldLabel label={props.label} info={props.info} />
       <select
         value={props.value}
@@ -76,9 +78,11 @@ export function NumberField(props: {
   step?: number
   info?: Info
   action?: ReactNode
+  /** Target name for the demo mode's script (`data-demo`). */
+  demo?: string
 }) {
   return (
-    <label className="block text-sm">
+    <label className="block text-sm" data-demo={props.demo}>
       <FieldLabel label={props.label} info={props.info} action={props.action} />
       <input
         type="number"

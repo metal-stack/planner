@@ -37,6 +37,9 @@ You edit one plan; everything else is derived from it and recomputed as you type
 - **IP address plan:** dual-stack ranges per partition, derived limits and infrastructure
   subnets, exportable as CSV.
 - **Templates, undo/redo and JSON import/export.**
+- **Demo mode:** the Demo button builds the Production template step by step with captions,
+  then tours the views; your own plan comes back afterwards. Open the planner with `?demo`
+  to loop it on an event screen.
 
 See [docs/features.md](docs/features.md) for the details.
 
