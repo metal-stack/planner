@@ -2730,7 +2730,7 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 ```
 
-## lucide-react 1.91.0
+## lucide-react 1.94.0
 
 License: ISC
 Homepage: https://lucide.dev
